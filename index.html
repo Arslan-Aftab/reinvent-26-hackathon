@@ -50,6 +50,9 @@
   #over[hidden] { display: none; }
   #over h2 { font-family: Monoton, cursive; font-weight: 400; font-size: clamp(40px, 8vw, 96px); margin: 0; color: var(--neon); text-shadow: 0 0 10px var(--neon), 0 0 40px var(--neon); }
   #over p { font-size: 22px; max-width: 30em; margin: 0; }
+  #timer { position: fixed; top: 0; left: 0; height: 8px; width: 0; background: var(--gold); box-shadow: 0 0 12px var(--gold); z-index: 5; }
+  #timer.run { animation: fill 3s linear forwards; }
+  @keyframes fill { from { width: 0 } to { width: 100% } }
   #setlist { position: fixed; bottom: 0; left: 0; right: 0; display: flex; gap: 8px; overflow-x: auto; padding: 12px 16px;
              background: rgba(0,0,0,.78); font-size: 16px; }
   #setlist:empty { display: none; }
@@ -62,6 +65,7 @@
 </style>
 </head>
 <body>
+<div id="timer" aria-hidden="true"></div>
 <h1>Crack Me Up</h1>
 <div class="spot" id="spot">
   <div class="line" aria-hidden="true"></div>
@@ -217,14 +221,16 @@ async function run() {
       $("quip").className = ""; void $("quip").offsetWidth; $("quip").className = "on";
       await sleep(2500);
     }
-    $("theory").textContent = bit.theory;
+    $("theory").textContent = `${bit.theory} ${bit.plan}`;
     if (over) return;
     current = bit;
     window.onCracked = cracked;
     await show(bit);
     frames = [];
     window.crack?.resetPeak();
-    for (let i = 0; i < 3; i++) { await sleep(900); frames.push(snap()); }
+    $("timer").className = ""; void $("timer").offsetWidth; $("timer").className = "run";
+    for (let i = 0; i < 3; i++) { await sleep(1000); frames.push(snap()); }
+    $("timer").className = "";
     if (over) return;
     prev = bit;
   }

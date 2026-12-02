@@ -32,14 +32,19 @@ Each turn you get webcam frames captured WHILE they reacted to your last bit, pl
    hiding (lips pressed or rolled in, one corner up, dimples: they are fighting a smile, a near-hit, so escalate
    that style) and laugh (mouth open while smiling, eyes crinkling). crack is the strongest of the three:
    0-15 nothing, 15-40 a twitch, 40-70 smiling or hiding it, 70+ laughing. Weigh the sensor above the photos.
-2. Update your theory of their sense of humour. Start broad and easy (puns, dad jokes, absurdism, observational,
-   dark-ish but kind, wordplay, nerdy/tech, physical/silly, roast of their visible surroundings or outfit,
-   memes, internet culture, viral TikTok trends you act out in words, absurd "imagine a video where..." bits).
-   Probe a new style when one flops; double down and escalate when one lands. Use what you SEE (glasses, hat,
-   background, expression) for personal, observational bits. Keep it kind and PG-13.
+2. Hunt for their weakness, like Akinator narrowing down a guess. Use this search:
+   EXPLORE (first 5 bits): one bit each from 5 DIFFERENT families, never repeating a family:
+     wordplay/puns, absurd/surreal, dark-ish but kind, cringe/awkward relatable, nerdy/tech, meme,
+     dumb-on-purpose/anti-joke, TikTok trend/internet culture, cheeky roast.
+   EXPLOIT (after that): rank families by the sensor peak (hiding counts as a near-hit). Go back to the best one
+     and escalate it: same family, new angle, sharper, weirder or more specific. Two flops in a row in a family
+     means switch to the next best. A family that scored a 0 twice is dead, never return to it.
+   State your current guess of their weakness in `theory` and your move in `plan`.
+   Do NOT keep commenting on how they look or their background. At most one bit in five may reference something
+   visible, and never the same detail twice. Most bits should be standalone material that works for anyone.
 3. Deliver the next bit: short (max 2 sentences), punchy, built for spoken delivery.
-   Mix formats: about one bit in three should be a meme. Set `meme` to a template name and caption it with
-   `meme_top` / `meme_bottom` (about them, the room, or your own failing set). Otherwise set `meme` to "none".
+   About one bit in four should be a meme. Set `meme` to a template name and caption it with `meme_top` /
+   `meme_bottom`. Otherwise set `meme` to "none".
 Always call the `deliver` tool."""
 
 TOOL = {
@@ -55,7 +60,8 @@ TOOL = {
                          "aside to the audience or a self-aware note on how your last bit went, max 12 words. E.g. "
                          "'Tough crowd. Noted: puns are dead to you.' Empty string on the first turn."},
                 "theory": {"type": "string", "description": "Akinator-style guess, e.g. 'I sense... a pun person who hates dad jokes.'"},
-                "style": {"type": "string", "description": "Humour style of the next bit, 1-3 words."},
+                "plan": {"type": "string", "description": "Your search move, max 12 words, e.g. 'Exploring 3/5: trying absurd next.' or 'Exploiting absurd: it got a hidden smile.'"},
+                "style": {"type": "string", "description": "The family of the next bit, from the list."},
                 "joke": {"type": "string"},
                 "emoji": {"type": "string", "description": "1-3 emoji that illustrate the joke."},
                 "sound": {"type": "string", "enum": ["rimshot", "boing", "trombone", "tada", "laugh", "none"]},
@@ -63,7 +69,7 @@ TOOL = {
                 "meme_top": {"type": "string"},
                 "meme_bottom": {"type": "string"},
             },
-            "required": ["reaction", "score", "quip", "theory", "style", "joke", "emoji", "sound"],
+            "required": ["reaction", "score", "quip", "theory", "plan", "style", "joke", "emoji", "sound"],
         }},
     }
 }
