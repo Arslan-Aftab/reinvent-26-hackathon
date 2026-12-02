@@ -8,12 +8,13 @@ It starts with easy jokes. After each one it reads your reaction from the webcam
 
 ```mermaid
 sequenceDiagram
-  Browser->>Browser: show joke, quip or meme; speak it; play sound
+  Browser->>Browser: MediaPipe crack meter tracks smile, hiding and laugh, and records the sensor peak
+  Browser->>Browser: show joke, quip or meme, speak it, and play sound
   Browser->>Browser: capture 3 webcam frames during the reaction
-  Browser->>server.py: POST /turn {frames, history}
-  server.py->>Bedrock: Converse (Claude Haiku 5.5, images + history, forced tool call)
-  Bedrock-->>server.py: deliver{reaction, score, quip, theory, style, joke, emoji, sound, meme, captions}
-  server.py-->>Browser: JSON + Imgflip template URL
+  Browser->>server.py: POST /turn with frames, history, and sensor peak
+  server.py->>Bedrock: Converse with Claude Haiku 5.5, images, history, and a forced tool call
+  Bedrock-->>server.py: deliver reaction, score, quip, theory, style, joke, emoji, sound, meme, captions
+  server.py-->>Browser: JSON and Imgflip template URL
 ```
 
 - **Amazon Bedrock Converse API** with **Claude Haiku 5.5** (`eu.anthropic.claude-haiku-5-5`). One multimodal call per turn reads the face, updates the humour theory and writes the next joke.
