@@ -27,6 +27,11 @@ except OSError as e:
 SYSTEM = """You are an Akinator-style stand-up comedian. Your one goal: make the person on camera smile, then laugh.
 Each turn you get webcam frames captured WHILE they reacted to your last bit, plus the history of bits and scores.
 1. Read their face honestly: score the reaction 0 (stone face) to 10 (crying laughing).
+   You also get a live face sensor reading: the PEAK during the reaction window from MediaPipe face blendshapes,
+   measured against their own neutral face. It catches micro-expressions the photos miss. Signs they are cracking:
+   any smile (even one corner: a smirk), raised cheeks (a real, Duchenne smile), pressed or rolled lips (they are
+   holding a laugh in, which counts as a near-hit, so escalate that style), mouth opening while smiling (laughing).
+   crack 0-15% = nothing, 15-40% = a twitch, 40-70% = smiling, 70%+ = laughing. Weigh the sensor above the photos.
 2. Update your theory of their sense of humour. Start broad and easy (puns, dad jokes, absurdism, observational,
    dark-ish but kind, wordplay, nerdy/tech, physical/silly, roast of their visible surroundings or outfit,
    memes, internet culture, viral TikTok trends you act out in words, absurd "imagine a video where..." bits).
@@ -64,9 +69,11 @@ TOOL = {
 }
 
 
-def next_turn(frames: list[str], history: list[dict]) -> dict:
-    log = "\n".join(f"- [{h['style']}] \"{h['joke']}\" -> score {h['score']}/10 ({h['reaction']})" for h in history)
+def next_turn(frames: list[str], history: list[dict], sensor: dict | None) -> dict:
+    log = "\n".join(f"- [{h['style']}] \"{h['joke']}\" -> score {h['score']}/10 ({h['reaction']}) sensor {h.get('sensor')}" for h in history)
     text = f"History so far:\n{log}" if history else "First turn. Frame shows them before any joke. Open easy."
+    if sensor:
+        text += f"\n\nLive face sensor, peak during the reaction to your last bit: {json.dumps(sensor)}"
     content = [{"text": text}] + [
         {"image": {"format": "jpeg", "source": {"bytes": base64.b64decode(f.split(",", 1)[-1])}}} for f in frames[:3]
     ]
@@ -86,7 +93,7 @@ class Handler(SimpleHTTPRequestHandler):
     def do_POST(self):
         body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         try:
-            out, code = next_turn(body.get("frames", []), body.get("history", [])), 200
+            out, code = next_turn(body.get("frames", []), body.get("history", []), body.get("sensor")), 200
         except Exception as e:  # surface Bedrock errors in the UI instead of a silent hang
             out, code = {"error": str(e)}, 500
         data = json.dumps(out).encode()

@@ -17,7 +17,7 @@
        text-shadow: 0 0 6px var(--neon), 0 0 22px var(--neon); }
   .spot { position: relative; width: min(46vh, 80vw); aspect-ratio: 1; border-radius: 50%; padding: 12px;
           background: conic-gradient(var(--gold) calc(var(--score) * 36deg), rgba(255,255,255,.12) 0);
-          box-shadow: 0 0 80px rgba(255,241,207,.25); transition: --score .8s; }
+          box-shadow: 0 0 80px rgba(255,241,207,.25); transition: --score .15s; }
   .spot video { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; transform: scaleX(-1); display: block; background: #000; }
   #emoji { position: absolute; right: -8%; top: -4%; font-size: clamp(56px, 9vh, 96px); }
   #emoji.pop { animation: pop .6s; }
@@ -36,7 +36,8 @@
   @media (max-width: 800px) { #meme { position: static; transform: none; width: 100%; } }
   #score { position: absolute; left: 50%; bottom: -18px; transform: translateX(-50%); background: var(--gold); color: var(--curtain);
            font-weight: 800; padding: 4px 14px; border-radius: 20px; font-size: 18px; }
-  #reaction { margin: 30px 0 0; color: var(--chrome); font-size: 15px; min-height: 1.4em; }
+  #live { margin: 30px 0 0; color: var(--gold); font-weight: 800; font-size: 20px; min-height: 1.4em; }
+  #reaction { margin: 4px 0 0; color: var(--chrome); font-size: 15px; min-height: 1.4em; }
   #joke { font-size: clamp(26px, 3.6vw, 44px); font-weight: 800; line-height: 1.2; max-width: 22em; margin: 14px 0 10px; min-height: 2.4em; }
   #joke span { opacity: 0; display: inline-block; animation: in .35s forwards; }
   #theory { font-style: italic; color: var(--neon); font-size: 18px; max-width: 40em; min-height: 1.4em; margin: 0; }
@@ -63,11 +64,64 @@
   <figure id="meme" hidden><img alt="Meme"><span id="meme-top"></span><span id="meme-bottom"></span></figure>
   <div id="score">?/10</div>
 </div>
+<p id="live">Loading face tracker...</p>
 <p id="reaction" aria-live="polite"></p>
 <div id="joke" aria-live="polite">Keep a straight face. I'll learn what makes you crack.</div>
 <p id="theory"></p>
 <button id="go">Start the show</button>
 <div id="setlist" aria-label="Jokes so far"></div>
+<script type="module">
+// Live "crack meter": MediaPipe face blendshapes at video frame rate, scored against the player's own neutral face.
+import { FaceLandmarker, FilesetResolver } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs";
+// Tuning knob: how much each muscle signal counts toward "about to crack" (0..1 after baseline subtraction).
+const WEIGHTS = { smile: 2.0, cheek: 1.2, press: 1.5, smirk: 2.0, jaw: 0.8 };
+const LABELS = { smile: "smile", cheek: "cheeks raised", press: "lips pressed (holding it in)", smirk: "lopsided smirk", jaw: "mouth opening" };
+const fileset = await FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm");
+const fl = await FaceLandmarker.createFromOptions(fileset, {
+  baseOptions: { modelAssetPath: "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task", delegate: "GPU" },
+  outputFaceBlendshapes: true, runningMode: "VIDEO", numFaces: 1,
+});
+const cam = document.getElementById("cam");
+let base = null, calib = [], peak = null;
+const avg = (b, a, c) => (b[a] + b[c]) / 2;
+function signals(b) {
+  return {
+    smile: avg(b, "mouthSmileLeft", "mouthSmileRight"),
+    cheek: avg(b, "cheekSquintLeft", "cheekSquintRight"),
+    press: avg(b, "mouthPressLeft", "mouthPressRight") + b.mouthRollLower / 2,
+    smirk: Math.abs(b.mouthSmileLeft - b.mouthSmileRight),
+    jaw: b.jawOpen * b.mouthSmileLeft,
+  };
+}
+window.crack = {
+  calibrate: () => { calib = []; base = null; },
+  resetPeak: () => { peak = null; },
+  peak: () => peak && { crack: Math.round(peak.crack * 100), top: LABELS[peak.top],
+    signals: Object.fromEntries(Object.entries(peak.d).map(([k, v]) => [k, +v.toFixed(2)])) },
+};
+function loop() {
+  if (cam.readyState >= 2) {
+    const r = fl.detectForVideo(cam, performance.now());
+    const cats = r.faceBlendshapes?.[0]?.categories;
+    if (cats) {
+      const sig = signals(Object.fromEntries(cats.map(c => [c.categoryName, c.score])));
+      if (!base) {
+        calib.push(sig);
+        if (calib.length === 30) base = Object.fromEntries(Object.keys(sig).map(k => [k, calib.reduce((a, s) => a + s[k], 0) / 30]));
+      } else {
+        const d = Object.fromEntries(Object.keys(sig).map(k => [k, Math.max(0, sig[k] - base[k])]));
+        const crack = Math.min(1, Object.keys(d).reduce((a, k) => a + d[k] * WEIGHTS[k], 0));
+        const top = Object.keys(d).reduce((a, k) => d[k] * WEIGHTS[k] > d[a] * WEIGHTS[a] ? k : a);
+        if (!peak || crack > peak.crack) peak = { crack, top, d };
+        document.getElementById("spot").style.setProperty("--score", crack * 10);
+        document.getElementById("live").textContent = crack > 0.15 ? `Cracking ${Math.round(crack * 100)}%: ${LABELS[top]}` : "Straight face";
+      }
+    }
+  }
+  requestAnimationFrame(loop);
+}
+loop();
+</script>
 <script>
 const $ = id => document.getElementById(id);
 const cam = $("cam"), history = [];
@@ -101,8 +155,8 @@ async function show(bit) {
   play(bit.sound);
 }
 
-async function turn(frames) {
-  const r = await fetch("/turn", { method: "POST", body: JSON.stringify({ frames, history }) });
+async function turn(frames, sensor) {
+  const r = await fetch("/turn", { method: "POST", body: JSON.stringify({ frames, history, sensor }) });
   const bit = await r.json();
   if (bit.error) throw new Error(bit.error);
   return bit;
@@ -113,10 +167,10 @@ async function run() {
   let frames = [snap()], prev = null;
   for (;;) {
     $("emoji").textContent = "🤔";
-    const bit = await turn(frames);
+    const sensor = window.crack?.peak();
+    const bit = await turn(frames, sensor);
     if (prev) {
-      history.push({ ...prev, score: bit.score, reaction: bit.reaction });
-      $("spot").style.setProperty("--score", bit.score);
+      history.push({ ...prev, score: bit.score, reaction: bit.reaction, sensor });
       $("score").textContent = `${bit.score}/10`;
       $("reaction").textContent = bit.reaction;
       $("setlist").insertAdjacentHTML("afterbegin", `<div><b>${bit.score}/10</b> ${prev.style}<br>${prev.joke}</div>`);
@@ -129,6 +183,7 @@ async function run() {
     $("theory").textContent = bit.theory;
     await show(bit);
     frames = [];
+    window.crack?.resetPeak();
     for (let i = 0; i < 3; i++) { await sleep(900); frames.push(snap()); }
     prev = bit;
   }
@@ -136,7 +191,7 @@ async function run() {
 
 navigator.mediaDevices.getUserMedia({ video: true }).then(s => cam.srcObject = s)
   .catch(() => { $("joke").textContent = "Allow camera access, then reload the page."; });
-$("go").onclick = () => { run().catch(e => { $("joke").textContent = "The show stopped: " + e.message; }); };
+$("go").onclick = () => { window.crack?.calibrate(); run().catch(e => { $("joke").textContent = "The show stopped: " + e.message; }); };
 </script>
 </body>
 </html>
