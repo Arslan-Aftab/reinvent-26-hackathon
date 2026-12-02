@@ -98,12 +98,13 @@ const fl = await FaceLandmarker.createFromOptions(fileset, {
   outputFaceBlendshapes: true, runningMode: "VIDEO", numFaces: 1,
 });
 const cam = document.getElementById("cam");
-let base = null, calib = [], peak = null, overSince = null;
+let base = null, calib = [], peak = null, overSince = null, smileGain = GAIN.smile, measured = null;
 const avg = (d, k) => (d[k + "Left"] + d[k + "Right"]) / 2;
 function states(d) {
   const smile = avg(d, "mouthSmile") + 0.5 * avg(d, "cheekSquint");
   return {
-    smile: Math.min(1, GAIN.smile * smile),
+    raw: smile,
+    smile: Math.min(1, smileGain * smile),
     // Fighting a smile: lips pressed or rolled in, one corner up, dimples.
     hiding: Math.min(HIDE_CAP, GAIN.hiding * (Math.max(avg(d, "mouthPress"), d.mouthRollLower, d.mouthRollUpper)
       + Math.abs(d.mouthSmileLeft - d.mouthSmileRight) + 0.5 * avg(d, "mouthDimple"))),
@@ -114,6 +115,9 @@ function states(d) {
 window.crack = {
   calibrate: () => { calib = []; base = null; },
   resetPeak: () => { peak = null; },
+  startSmileTest: () => { measured = 0; },
+  // Their biggest smile becomes 100%, so the crack line sits at 70% of it.
+  endSmileTest: () => { const m = measured; measured = null; smileGain = 1 / Math.max(m, 0.15); return m; },
   peak: () => peak && { crack: Math.round(peak.crack * 100), state: STATES[peak.state],
     ...Object.fromEntries(Object.entries(peak.s).map(([k, v]) => [k, Math.round(v * 100)])) },
 };
@@ -127,6 +131,8 @@ function loop() {
         if (calib.length === 30) base = Object.fromEntries(Object.keys(raw).map(k => [k, calib.reduce((a, r) => a + r[k], 0) / 30]));
       } else {
         const s = states(Object.fromEntries(Object.keys(raw).map(k => [k, Math.max(0, raw[k] - base[k])])));
+        if (measured !== null) measured = Math.max(measured, s.raw);
+        delete s.raw;
         const crack = Math.max(s.smile, s.hiding, s.laugh);
         const state = crack < 0.15 ? "none" : Object.keys(s).reduce((a, k) => s[k] > s[a] ? k : a);
         if (!peak || crack > peak.crack) peak = { crack, state, s };
@@ -194,7 +200,6 @@ function cracked(what) {
 }
 
 async function run() {
-  $("go").remove();
   let frames = [snap()], prev = null;
   for (;;) {
     $("emoji").textContent = "🤔";
@@ -227,7 +232,26 @@ async function run() {
 
 navigator.mediaDevices.getUserMedia({ video: true }).then(s => cam.srcObject = s)
   .catch(() => { $("joke").textContent = "Allow camera access, then reload the page."; });
-$("go").onclick = () => { window.crack?.calibrate(); run().catch(e => { $("joke").textContent = "The show stopped: " + e.message; }); };
+async function say(text, ms) {
+  $("joke").textContent = text;
+  await Promise.all([speak(text), sleep(ms)]);
+}
+async function intro() {
+  $("go").remove();
+  if (!window.crack) { await say("Loading the face tracker. One second.", 2000); }
+  window.crack?.calibrate();
+  await say("Welcome to Crack Me Up. Keep a straight face while I learn your resting face.", 2500);
+  await say("Now give me your biggest smile!", 1000);
+  window.crack?.startSmileTest();
+  for (const n of ["3", "2", "1"]) { $("emoji").textContent = n; await sleep(800); }
+  const m = window.crack?.endSmileTest() ?? 0.5;
+  const rating = Math.max(1, Math.min(10, Math.round(m * 12)));
+  $("emoji").textContent = rating >= 7 ? "🤩" : rating >= 4 ? "🙂" : "😐";
+  await say(`Smile rating: ${rating} out of 10. I've tuned the meter to your face.`, 2000);
+  await say("Rules: I tell jokes. Smile past the white line and you lose. Hiding it is allowed.", 2500);
+  for (const n of ["3", "2", "1"]) { $("emoji").textContent = n; play("boing"); await sleep(700); }
+}
+$("go").onclick = () => { intro().then(run).catch(e => { $("joke").textContent = "The show stopped: " + e.message; }); };
 </script>
 </body>
 </html>
