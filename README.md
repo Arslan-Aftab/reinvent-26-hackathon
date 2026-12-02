@@ -4,6 +4,42 @@ An AI comedian that watches your face through the webcam and works out what make
 
 It starts with easy jokes. After each one it reads your reaction from the webcam, scores it 0–10, updates its guess about your humour ("I sense... a pun person who hates dad jokes") and picks a new style or escalates the one that landed. It reads each joke aloud, with animated text, emoji and a real sound effect (rimshot, sad trombone, boing). Between jokes a speech bubble adds a backhanded quip. Some bits are memes (the model picks an [Imgflip](https://imgflip.com/memetemplates) template and writes the captions) or TikTok and internet-culture bits. The webcam sits in a round spotlight, and the ring around it is the laugh meter.
 
+## The game in short
+
+**Models**
+- Claude Haiku 5.5 on Amazon Bedrock is the comedian.
+- Google MediaPipe Face Landmarker is the eyes. It runs in the browser.
+
+**How it works**
+- You keep a straight face. It learns your resting face.
+- You give your biggest smile. It rates it out of 10.
+- Your biggest smile becomes 100% on the meter.
+- The crack line sits at 70%.
+- Then the jokes start.
+
+**The laugh detector**
+- MediaPipe reads 52 face muscles about 30 times a second.
+- It compares each frame to your resting face.
+- It tracks three states.
+- Smiling: mouth corners and cheeks go up.
+- Hiding a smile: pressed lips, a lopsided smirk, dimples.
+- Laughing: mouth open while smiling, eyes crinkle.
+- The ring shows the strongest state. It turns green, then yellow, then red.
+
+**The rules**
+- Smile or laugh past the line for 0.6 seconds and you lose.
+- Hiding a smile stops just under the line. Holding it in is allowed.
+- One twitch or blink does nothing.
+
+**The laugh engine**
+- After each joke, the browser sends 3 photos and the peak sensor reading to Claude.
+- Claude scores your reaction out of 10 and names your emotion.
+- It guesses your sense of humour, Akinator-style.
+- A flop means a new style. A hit or a hidden smile means it pushes harder.
+- Styles include puns, roasts of what it sees, absurd bits, TikTok trends and memes.
+- Between jokes it pops up a cheeky quip.
+- It picks a sound: rimshot, sad trombone, boing, fanfare or laugh track.
+
 ## How it works
 
 ```mermaid
