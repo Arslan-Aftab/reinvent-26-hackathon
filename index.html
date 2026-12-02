@@ -123,7 +123,7 @@ window.crack = {
   resetPeak: () => { peak = null; },
   startSmileTest: () => { measured = 0; },
   // Their biggest smile becomes 100%, so the crack line sits at 70% of it.
-  endSmileTest: () => { const m = measured; measured = null; smileGain = 1 / Math.max(m, 0.15); return m; },
+  endSmileTest: () => { const m = measured; measured = null; smileGain = 1 / Math.min(0.8, Math.max(m, 0.3)); return m; },
   peak: () => peak && { crack: Math.round(peak.crack * 100), state: STATES[peak.state],
     ...Object.fromEntries(Object.entries(peak.s).map(([k, v]) => [k, Math.round(v * 100)])) },
 };
@@ -150,7 +150,7 @@ function loop() {
         document.getElementById("spot").style.setProperty("--score", crack * 10);
         document.getElementById("live").textContent = `Smile meter: ${state === "none" ? STATES.none : `${STATES[state]} ${Math.round(crack * 100)}%`}`;
         const now = performance.now();
-        overSince = crack >= LOSE && state !== "hiding" ? (overSince ?? now) : null;
+        overSince = Math.max(s.smile, s.laugh) >= LOSE ? (overSince ?? now) : null;
         if (overSince && now - overSince >= HOLD_MS && window.onCracked) { window.onCracked(STATES[state]); window.onCracked = null; }
       }
     }
@@ -232,9 +232,9 @@ async function run() {
     if (over) return;
     current = bit;
     window.onCracked = cracked;
+    window.crack?.resetPeak();
     await show(bit);
     frames = [];
-    window.crack?.resetPeak();
     $("timer").className = ""; void $("timer").offsetWidth; $("timer").className = "run";
     for (let i = 0; i < 3; i++) { await sleep(1000); frames.push(snap()); }
     $("timer").className = "";
@@ -251,12 +251,13 @@ async function say(text, ms) {
 }
 async function intro() {
   $("go").remove();
-  if (!window.crack) { await say("Loading the face tracker. One second.", 2000); }
+  if (!window.crack) { await say("Loading the face tracker. One second.", 3000); }
+  if (!window.crack) { $("joke").textContent = "The face tracker didn't load. Check the internet connection, then reload."; throw new Error("no tracker"); }
   window.crack?.calibrate();
   await say("Welcome to Crack Me Up. Keep a straight face while I learn your resting face.", 2500);
   await say("Now give me your biggest smile!", 1000);
   window.crack?.startSmileTest();
-  for (const n of ["3", "2", "1"]) { $("emoji").textContent = n; await sleep(800); }
+  for (const n of ["😁 3", "😁 2", "😁 1"]) { $("emoji").textContent = n; await sleep(1100); }
   const m = window.crack?.endSmileTest() ?? 0.5;
   const rating = Math.max(1, Math.min(10, Math.round(m * 12)));
   $("emoji").textContent = rating >= 7 ? "🤩" : rating >= 4 ? "🙂" : "😐";
