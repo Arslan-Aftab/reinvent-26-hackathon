@@ -32,13 +32,16 @@ TOOL = {
             "properties": {
                 "reaction": {"type": "string", "description": "What you saw on their face, 1 short sentence."},
                 "score": {"type": "integer", "minimum": 0, "maximum": 10},
+                "quip": {"type": "string", "description": "Shown on screen, not spoken, between jokes: a cheeky backhanded "
+                         "aside to the audience or a self-aware note on how your last bit went, max 12 words. E.g. "
+                         "'Tough crowd. Noted: puns are dead to you.' Empty string on the first turn."},
                 "theory": {"type": "string", "description": "Akinator-style guess, e.g. 'I sense... a pun person who hates dad jokes.'"},
                 "style": {"type": "string", "description": "Humour style of the next bit, 1-3 words."},
                 "joke": {"type": "string"},
                 "emoji": {"type": "string", "description": "1-3 emoji that illustrate the joke."},
                 "sound": {"type": "string", "enum": ["rimshot", "boing", "trombone", "tada", "none"]},
             },
-            "required": ["reaction", "score", "theory", "style", "joke", "emoji", "sound"],
+            "required": ["reaction", "score", "quip", "theory", "style", "joke", "emoji", "sound"],
         }},
     }
 }
