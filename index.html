@@ -16,9 +16,11 @@
   h1 { font-family: Monoton, cursive; font-weight: 400; font-size: clamp(28px, 4vw, 44px); margin: 0 0 18px; color: var(--neon);
        text-shadow: 0 0 6px var(--neon), 0 0 22px var(--neon); }
   .spot { position: relative; width: min(46vh, 80vw); aspect-ratio: 1; border-radius: 50%; padding: 12px;
-          background: conic-gradient(var(--gold) calc(var(--score) * 36deg), rgba(255,255,255,.12) 0);
+          background: conic-gradient(hsl(max(0, 120 - var(--score) * 17) 85% 55%) calc(var(--score) * 36deg), rgba(255,255,255,.12) 0);
           box-shadow: 0 0 80px rgba(255,241,207,.25); transition: --score .15s; }
-  .spot video { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; transform: scaleX(-1); display: block; background: #000; }
+  .line { position: absolute; inset: -14px; border-radius: 50%; background: conic-gradient(transparent 0 250deg, var(--spot) 250deg 254deg, transparent 254deg); }
+  .line::after { content: "crack line"; position: absolute; left: -6%; top: 22%; color: var(--spot); font-weight: 800; font-size: 14px; transform: rotate(-70deg); }
+  .spot video { position: relative; width: 100%; height: 100%; object-fit: cover; border-radius: 50%; transform: scaleX(-1); display: block; background: #000; }
   #emoji { position: absolute; right: -8%; top: -4%; font-size: clamp(56px, 9vh, 96px); }
   #emoji.pop { animation: pop .6s; }
   #quip { position: absolute; left: -2%; top: 8%; transform: translateX(-100%) rotate(-3deg); width: min(260px, 30vw);
@@ -44,6 +46,10 @@
   button { margin-top: 12px; font: 800 22px "Bricolage Grotesque", sans-serif; padding: 14px 36px; border-radius: 40px; border: 0;
            background: var(--gold); color: var(--curtain); cursor: pointer; }
   button:focus-visible { outline: 3px solid var(--spot); outline-offset: 4px; }
+  #over { position: fixed; inset: 0; background: rgba(40,4,12,.92); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; z-index: 9; padding: 24px; }
+  #over[hidden] { display: none; }
+  #over h2 { font-family: Monoton, cursive; font-weight: 400; font-size: clamp(40px, 8vw, 96px); margin: 0; color: var(--neon); text-shadow: 0 0 10px var(--neon), 0 0 40px var(--neon); }
+  #over p { font-size: 22px; max-width: 30em; margin: 0; }
   #setlist { position: fixed; bottom: 0; left: 0; right: 0; display: flex; gap: 8px; overflow-x: auto; padding: 12px 16px;
              background: rgba(0,0,0,.45); font-size: 13px; }
   #setlist:empty { display: none; }
@@ -58,6 +64,7 @@
 <body>
 <h1>Crack Me Up</h1>
 <div class="spot" id="spot">
+  <div class="line" aria-hidden="true"></div>
   <video id="cam" autoplay muted playsinline></video>
   <div id="emoji" aria-hidden="true">🎤</div>
   <div id="quip" role="status"></div>
@@ -69,12 +76,22 @@
 <div id="joke" aria-live="polite">Keep a straight face. I'll learn what makes you crack.</div>
 <p id="theory"></p>
 <button id="go">Start the show</button>
+<div id="over" hidden role="alertdialog" aria-labelledby="over-title">
+  <h2 id="over-title">You cracked</h2>
+  <p id="over-what"></p>
+  <p id="over-stats"></p>
+  <button onclick="location.reload()">Play again</button>
+</div>
 <div id="setlist" aria-label="Jokes so far"></div>
 <script type="module">
 // Live "crack meter": MediaPipe face blendshapes at video frame rate, scored against the player's own neutral face.
 import { FaceLandmarker, FilesetResolver } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs";
 // Tuning knob: how much each muscle signal counts toward "about to crack" (0..1 after baseline subtraction).
 const WEIGHTS = { smile: 2.0, cheek: 1.2, press: 1.5, smirk: 2.0, jaw: 0.8 };
+// Losing needs a real, held smile: over the line for HOLD_MS with the smile itself above MIN_SMILE.
+// Pressed lips push the meter up (you're close) but can never lose the game on their own.
+const LOSE = 0.7, HOLD_MS = 600, MIN_SMILE = 0.25;
+let overSince = null;
 const LABELS = { smile: "smile", cheek: "cheeks raised", press: "lips pressed (holding it in)", smirk: "lopsided smirk", jaw: "mouth opening" };
 const fileset = await FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm");
 const fl = await FaceLandmarker.createFromOptions(fileset, {
@@ -114,6 +131,9 @@ function loop() {
         const top = Object.keys(d).reduce((a, k) => d[k] * WEIGHTS[k] > d[a] * WEIGHTS[a] ? k : a);
         if (!peak || crack > peak.crack) peak = { crack, top, d };
         document.getElementById("spot").style.setProperty("--score", crack * 10);
+        const now = performance.now();
+        overSince = crack >= LOSE && d.smile >= MIN_SMILE ? (overSince ?? now) : null;
+        if (overSince && now - overSince >= HOLD_MS && window.onCracked) { window.onCracked(LABELS[top]); window.onCracked = null; }
         document.getElementById("live").textContent = crack > 0.15 ? `Cracking ${Math.round(crack * 100)}%: ${LABELS[top]}` : "Straight face";
       }
     }
@@ -162,6 +182,17 @@ async function turn(frames, sensor) {
   return bit;
 }
 
+let over = false, current = null;
+function cracked(what) {
+  over = true;
+  speechSynthesis.cancel();
+  play("laugh");
+  $("over-what").textContent = `"${current.joke}" got you (${current.style}). Giveaway: ${what}.`;
+  $("over-stats").textContent = `You kept a straight face for ${history.length} joke${history.length === 1 ? "" : "s"}.`;
+  $("over").hidden = false;
+  $("over").querySelector("button").focus();
+}
+
 async function run() {
   $("go").remove();
   let frames = [snap()], prev = null;
@@ -169,6 +200,7 @@ async function run() {
     $("emoji").textContent = "🤔";
     const sensor = window.crack?.peak();
     const bit = await turn(frames, sensor);
+    if (over) return;
     if (prev) {
       history.push({ ...prev, score: bit.score, reaction: bit.reaction, sensor });
       $("score").textContent = `${bit.score}/10`;
@@ -181,10 +213,14 @@ async function run() {
       await sleep(2500);
     }
     $("theory").textContent = bit.theory;
+    if (over) return;
+    current = bit;
+    window.onCracked = cracked;
     await show(bit);
     frames = [];
     window.crack?.resetPeak();
     for (let i = 0; i < 3; i++) { await sleep(900); frames.push(snap()); }
+    if (over) return;
     prev = bit;
   }
 }
