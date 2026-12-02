@@ -265,7 +265,7 @@ async function intro() {
   await say("The rules: I tell jokes. The ring around your face is your smile meter. Pass the white line and you lose. Holding it in is allowed.", 2500);
   for (const n of ["3", "2", "1"]) { $("emoji").textContent = n; play("boing"); await sleep(700); }
 }
-$("go").onclick = () => { intro().then(run).catch(e => { $("joke").textContent = "The show stopped: " + e.message; }); };
+$("go").onclick = () => { intro().then(run).catch(e => { if (e.message !== "no tracker") $("joke").textContent = "The show stopped: " + e.message; }); };
 </script>
 </body>
 </html>
