@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Crack Me Up</title>
+<style>
+  body { margin: 0; font-family: system-ui, sans-serif; background: radial-gradient(circle at top, #2b1055, #0b0b1a); color: #fff; min-height: 100vh;
+         display: grid; grid-template-columns: 340px 1fr; gap: 32px; padding: 32px; box-sizing: border-box; }
+  h1 { margin: 0 0 8px; font-size: 28px; } h1 span { color: #ffcc00; }
+  video { width: 100%; border-radius: 16px; transform: scaleX(-1); border: 3px solid #ffcc00; }
+  .meter { height: 18px; background: #333; border-radius: 9px; overflow: hidden; margin: 8px 0; }
+  .meter div { height: 100%; width: 0; background: linear-gradient(90deg, #ff4d4d, #ffcc00, #3cff7a); transition: width .8s; }
+  .small { opacity: .75; font-size: 14px; } .theory { font-style: italic; color: #ffcc00; margin-top: 12px; min-height: 3em; }
+  #stage { display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; }
+  #emoji { font-size: 140px; height: 170px; } #emoji.pop { animation: pop .6s; }
+  #joke { font-size: 40px; font-weight: 700; max-width: 900px; line-height: 1.3; min-height: 3em; }
+  #joke span { opacity: 0; display: inline-block; animation: in .35s forwards; }
+  #style { text-transform: uppercase; letter-spacing: 3px; color: #ff7ad9; }
+  button { font-size: 24px; padding: 16px 40px; border-radius: 40px; border: 0; background: #ffcc00; cursor: pointer; font-weight: 700; }
+  ol { padding-left: 20px; font-size: 13px; max-height: 260px; overflow: auto; }
+  @keyframes in { from { opacity: 0; transform: translateY(20px) } to { opacity: 1; transform: none } }
+  @keyframes pop { 0% { transform: scale(0) rotate(-30deg) } 70% { transform: scale(1.3) } 100% { transform: scale(1) } }
+</style>
+</head>
+<body>
+<aside>
+  <h1>Crack <span>Me</span> Up</h1>
+  <div class="small">An AI comedian that reads your face and learns your humour.</div><br>
+  <video id="cam" autoplay muted playsinline></video>
+  <div class="small">Last reaction: <b id="score">-</b>/10 · <span id="reaction"></span></div>
+  <div class="meter"><div id="bar"></div></div>
+  <div class="theory" id="theory"></div>
+  <ol id="log"></ol>
+</aside>
+<main id="stage">
+  <div id="style"></div>
+  <div id="emoji">🎤</div>
+  <div id="joke"></div>
+  <button id="go">Try not to laugh</button>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const cam = $("cam"), history = [];
+const canvas = Object.assign(document.createElement("canvas"), { width: 480, height: 360 });
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const snap = () => (canvas.getContext("2d").drawImage(cam, 0, 0, 480, 360), canvas.toDataURL("image/jpeg", 0.7));
+
+const ac = new AudioContext();
+function tone(freq, start, dur, type = "square", toFreq) {
+  const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + start;
+  o.type = type; o.frequency.setValueAtTime(freq, t);
+  if (toFreq) o.frequency.exponentialRampToValueAtTime(toFreq, t + dur);
+  g.gain.setValueAtTime(0.2, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  o.connect(g).connect(ac.destination); o.start(t); o.stop(t + dur);
+}
+function noise(start, dur) {
+  const b = ac.createBuffer(1, ac.sampleRate * dur, ac.sampleRate), d = b.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length);
+  const s = ac.createBufferSource(); s.buffer = b; s.connect(ac.destination); s.start(ac.currentTime + start);
+}
+const SOUNDS = {
+  rimshot: () => { noise(0, .1); noise(.15, .1); noise(.3, .5); },
+  boing: () => tone(150, 0, .5, "sine", 600),
+  trombone: () => [392, 370, 349, 330].forEach((f, i) => tone(f, i * .4, i === 3 ? 1.2 : .4, "sawtooth")),
+  tada: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, i * .12, .5, "triangle")),
+  none: () => {},
+};
+
+function speak(text) {
+  return new Promise(res => {
+    const u = new SpeechSynthesisUtterance(text);
+    u.rate = 1.05; u.onend = res; u.onerror = res;
+    speechSynthesis.speak(u);
+  });
+}
+
+async function show(bit) {
+  $("style").textContent = bit.style;
+  $("emoji").textContent = bit.emoji;
+  $("emoji").className = ""; void $("emoji").offsetWidth; $("emoji").className = "pop";
+  $("joke").innerHTML = bit.joke.split(" ").map((w, i) => `<span style="animation-delay:${i * 0.08}s">${w}&nbsp;</span>`).join("");
+  await speak(bit.joke);
+  SOUNDS[bit.sound]?.();
+}
+
+async function turn(frames) {
+  const r = await fetch("/turn", { method: "POST", body: JSON.stringify({ frames, history }) });
+  const bit = await r.json();
+  if (bit.error) throw new Error(bit.error);
+  return bit;
+}
+
+async function run() {
+  $("go").remove();
+  let frames = [snap()], prev = null;
+  for (;;) {
+    $("emoji").textContent = "🤔";
+    const bit = await turn(frames);
+    if (prev) {
+      history.push({ ...prev, score: bit.score, reaction: bit.reaction });
+      $("score").textContent = bit.score;
+      $("reaction").textContent = bit.reaction;
+      $("bar").style.width = bit.score * 10 + "%";
+      $("log").insertAdjacentHTML("afterbegin", `<li>${bit.score}/10 [${prev.style}] ${prev.joke}</li>`);
+    }
+    $("theory").textContent = bit.theory;
+    await show(bit);
+    frames = [];
+    for (let i = 0; i < 3; i++) { await sleep(900); frames.push(snap()); }
+    prev = bit;
+  }
+}
+
+navigator.mediaDevices.getUserMedia({ video: true }).then(s => cam.srcObject = s);
+$("go").onclick = () => { ac.resume(); run().catch(e => { $("joke").textContent = "💥 " + e.message; }); };
+</script>
+</body>
+</html>
