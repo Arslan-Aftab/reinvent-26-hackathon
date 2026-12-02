@@ -15,10 +15,11 @@ Between jokes, a speech bubble throws a backhanded, self-aware quip at you. Some
 ## How I built it
 
 - **Amazon Bedrock Converse API** with **Claude Haiku 5.5**. One multimodal call per turn reads three webcam frames, updates the humour theory and writes the next bit.
+- **A live crack meter catches micro-expressions.** Photos miss a twitch, so the browser runs Google MediaPipe's face landmarker at video frame rate. It scores smile, raised cheeks, a lopsided smirk and pressed lips (someone holding a laugh in) against the player's own neutral face. The spotlight ring moves in real time. The peak reading goes to Claude with the photos: a fast local sensor for the signal, Claude for the meaning and the next move.
 - **Forced tool use** returns structured JSON every turn: reaction, score, quip, theory, style, joke, emoji, sound, meme and captions. No fragile parsing.
 - **The model picks the meme.** At startup the server loads the public Imgflip template list (no key). The tool schema limits the model to those names, so it can only choose a real template. The browser draws the captions over the image.
 - **Stateless server.** The browser sends the joke history each turn. That history plus the scores is the model's "strategy".
-- **Browser-native.** `getUserMedia` for the camera, `speechSynthesis` for the voice, Web Audio for the sounds. No front-end dependencies.
+- **Browser-native.** `getUserMedia` for the camera, `speechSynthesis` for the voice and `Audio` for the sounds. MediaPipe loads from a CDN, so there is no build step.
 - **Tiny.** One Python file and one HTML file.
 
 Sound effects come from Wikimedia Commons. Several need attribution, so credits and licences are in [sounds/CREDITS.md](sounds/CREDITS.md).
