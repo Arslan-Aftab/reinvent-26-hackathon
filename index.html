@@ -104,7 +104,7 @@ const fl = await FaceLandmarker.createFromOptions(fileset, {
   outputFaceBlendshapes: true, runningMode: "VIDEO", numFaces: 1,
 });
 const cam = document.getElementById("cam");
-let base = null, calib = [], peak = null, overSince = null, smileGain = GAIN.smile, measured = null;
+let lastFace = performance.now(), base = null, calib = [], peak = null, overSince = null, smileGain = GAIN.smile, measured = null;
 const avg = (d, k) => (d[k + "Left"] + d[k + "Right"]) / 2;
 function states(d) {
   const smile = avg(d, "mouthSmile") + 0.5 * avg(d, "cheekSquint");
@@ -130,6 +130,11 @@ window.crack = {
 function loop() {
   if (cam.readyState >= 2) {
     const cats = fl.detectForVideo(cam, performance.now()).faceBlendshapes?.[0]?.categories;
+    lastFace = cats ? performance.now() : lastFace;
+    if (performance.now() - lastFace > 1000) {
+      document.getElementById("live").textContent = "⚠️ I can't see your face. Move into the spotlight!";
+      overSince = null;
+    }
     if (cats) {
       const raw = Object.fromEntries(cats.map(c => [c.categoryName, c.score]));
       if (!base) {
