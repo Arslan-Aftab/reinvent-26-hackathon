@@ -8,7 +8,7 @@ Everyone is too serious these days. We need more reasons to smile, to be ourselv
 
 ## What it does
 
-You press **Start the show** and try to keep a straight face. The webcam sits in a round spotlight on stage, and the ring around it is your laugh meter. The AI tells a joke, reads it aloud and watches your face. It scores your reaction from 0 to 10, guesses your humour ("I sense... a pun person who hates dad jokes") and picks the next bit to match.
+You press **Start the game** and try to keep a straight face. The webcam sits in a round spotlight on stage, and the ring around it is your laugh meter. The AI tells a joke, reads it aloud and watches your face. It scores your reaction from 0 to 10, guesses your humour ("I sense... a pun person who hates dad jokes") and picks the next bit to match.
 
 Between jokes, a speech bubble throws a backhanded, self-aware quip at you. Some bits are memes: the model picks a template from Imgflip and writes the top and bottom captions. Others are TikTok trends and internet culture, acted out in words. Real sound effects (rimshot, sad trombone, boing) back it up. Each round it gets better at making you laugh.
 
@@ -22,7 +22,7 @@ Between jokes, a speech bubble throws a backhanded, self-aware quip at you. Some
 - You keep a straight face. It learns your resting face.
 - You give your biggest smile. It rates it out of 10.
 - Your biggest smile becomes 100% on the meter.
-- The crack line sits at 70%.
+- The lose line sits at 70%.
 - Then the jokes start.
 
 **The laugh detector**
@@ -51,7 +51,7 @@ Between jokes, a speech bubble throws a backhanded, self-aware quip at you. Some
 ## How I built it
 
 - **Amazon Bedrock Converse API** with **Claude Haiku 5.5**. One multimodal call per turn reads three webcam frames, updates the humour theory and writes the next bit.
-- **A live crack meter catches micro-expressions.** Photos miss a twitch, so the browser runs Google MediaPipe's face landmarker at video frame rate. It tracks three states against the player's own neutral face: smiling, hiding a smile (pressed lips, a lopsided smirk, dimples) and laughing (mouth open while smiling). Hiding a smile can push the meter close to the crack line but never over it. Only a real smile or laugh held for 0.6 s ends the game. The spotlight ring moves in real time. The peak reading goes to Claude with the photos: a fast local sensor for the signal, Claude for the meaning and the next move.
+- **A live crack meter catches micro-expressions.** Photos miss a twitch, so the browser runs Google MediaPipe's face landmarker at video frame rate. It tracks three states against the player's own neutral face: smiling, hiding a smile (pressed lips, a lopsided smirk, dimples) and laughing (mouth open while smiling). Hiding a smile can push the meter close to the lose line but never over it. Only a real smile or laugh held for 0.6 s ends the game. The spotlight ring moves in real time. The peak reading goes to Claude with the photos: a fast local sensor for the signal, Claude for the meaning and the next move.
 - **Forced tool use** returns structured JSON every turn: reaction, score, quip, theory, style, joke, emoji, sound, meme and captions. No fragile parsing.
 - **The model picks the meme.** At startup the server loads the public Imgflip template list (no key). The tool schema limits the model to those names, so it can only choose a real template. The browser draws the captions over the image.
 - **Stateless server.** The browser sends the joke history each turn. That history plus the scores is the model's "strategy".

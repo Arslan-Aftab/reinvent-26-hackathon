@@ -19,7 +19,7 @@
           background: conic-gradient(hsl(max(0, 120 - var(--score) * 17) 85% 55%) calc(var(--score) * 36deg), rgba(255,255,255,.12) 0);
           box-shadow: 0 0 80px rgba(255,241,207,.25); transition: --score .15s; }
   .line { position: absolute; inset: -14px; border-radius: 50%; background: conic-gradient(transparent 0 250deg, var(--spot) 250deg 254deg, transparent 254deg); }
-  .line::after { content: "crack line"; position: absolute; left: -1%; top: 62%; padding-right: 8px; white-space: nowrap; color: var(--spot); font-weight: 800; font-size: 16px; text-shadow: 0 2px 6px #000; transform: translateX(-100%); }
+  .line::after { content: "lose line"; position: absolute; left: -1%; top: 62%; padding-right: 8px; white-space: nowrap; color: var(--spot); font-weight: 800; font-size: 16px; text-shadow: 0 2px 6px #000; transform: translateX(-100%); }
   .spot video { position: relative; width: 100%; height: 100%; object-fit: cover; border-radius: 50%; transform: scaleX(-1); display: block; background: #000; }
   #emoji { position: absolute; z-index: 2; right: 4%; top: -10%; font-size: clamp(56px, 9vh, 96px); }
   #emoji.pop { animation: pop .6s; }
@@ -38,6 +38,7 @@
   @media (max-width: 800px) { #meme { position: static; transform: none; width: 100%; } }
   #score { position: absolute; left: 50%; bottom: -18px; transform: translateX(-50%); background: var(--gold); color: var(--curtain);
            font-weight: 800; padding: 4px 14px; border-radius: 20px; font-size: 18px; }
+  #sub { margin: -10px 0 16px; color: var(--chrome); font-size: 17px; }
   #live { margin: 30px 0 0; color: var(--gold); font-weight: 800; font-size: 20px; min-height: 1.4em; }
   #reaction { margin: 4px 0 0; color: var(--chrome); font-size: 15px; min-height: 1.4em; }
   #joke { font-size: clamp(26px, 3.6vw, 44px); font-weight: 800; line-height: 1.2; max-width: 22em; margin: 14px 0 10px; min-height: 2.4em; }
@@ -65,23 +66,24 @@
 </style>
 </head>
 <body>
-<div id="timer" aria-hidden="true"></div>
+<div id="timer" title="Reaction time: the camera is watching"></div>
 <h1>Crack Me Up</h1>
+<p id="sub">A try-not-to-laugh game. An AI comedian watches your face and tells jokes until you smile.</p>
 <div class="spot" id="spot">
   <div class="line" aria-hidden="true"></div>
   <video id="cam" autoplay muted playsinline></video>
   <div id="emoji" aria-hidden="true">🎤</div>
   <div id="quip" role="status"></div>
   <figure id="meme" hidden><img alt="Meme"><span id="meme-top"></span><span id="meme-bottom"></span></figure>
-  <div id="score">?/10</div>
+  <div id="score">Last joke: ?/10</div>
 </div>
 <p id="live">Loading face tracker...</p>
 <p id="reaction" aria-live="polite"></p>
-<div id="joke" aria-live="polite">Keep a straight face. I'll learn what makes you crack.</div>
+<div id="joke" aria-live="polite">Don't smile. If the ring around your face passes the white line, you lose.</div>
 <p id="theory"></p>
-<button id="go">Start the show</button>
+<button id="go">Start the game</button>
 <div id="over" hidden role="alertdialog" aria-labelledby="over-title">
-  <h2 id="over-title">You cracked</h2>
+  <h2 id="over-title">You smiled</h2>
   <p id="over-what"></p>
   <p id="over-stats"></p>
   <button onclick="location.reload()">Play again</button>
@@ -141,7 +143,7 @@ function loop() {
         const state = crack < 0.15 ? "none" : Object.keys(s).reduce((a, k) => s[k] > s[a] ? k : a);
         if (!peak || crack > peak.crack) peak = { crack, state, s };
         document.getElementById("spot").style.setProperty("--score", crack * 10);
-        document.getElementById("live").textContent = state === "none" ? STATES.none : `${STATES[state]} ${Math.round(crack * 100)}%`;
+        document.getElementById("live").textContent = `Smile meter: ${state === "none" ? STATES.none : `${STATES[state]} ${Math.round(crack * 100)}%`}`;
         const now = performance.now();
         overSince = crack >= LOSE && state !== "hiding" ? (overSince ?? now) : null;
         if (overSince && now - overSince >= HOLD_MS && window.onCracked) { window.onCracked(STATES[state]); window.onCracked = null; }
@@ -197,8 +199,8 @@ function cracked(what) {
   over = true;
   speechSynthesis.cancel();
   play("laugh");
-  $("over-what").textContent = `"${current.joke}" got you (${current.style}). Giveaway: ${what}.`;
-  $("over-stats").textContent = `You kept a straight face for ${history.length} joke${history.length === 1 ? "" : "s"}.`;
+  $("over-what").textContent = `Game over. This joke got you: "${current.joke}" (${current.style}). The meter saw: ${what}.`;
+  $("over-stats").textContent = `You kept a straight face through ${history.length} joke${history.length === 1 ? "" : "s"}.`;
   $("over").hidden = false;
   $("over").querySelector("button").focus();
 }
@@ -212,7 +214,7 @@ async function run() {
     if (over) return;
     if (prev) {
       history.push({ ...prev, score: bit.score, reaction: bit.reaction, sensor });
-      $("score").textContent = `${bit.score}/10`;
+      $("score").textContent = `Last joke: ${bit.score}/10`;
       $("reaction").textContent = bit.reaction;
       $("setlist").insertAdjacentHTML("afterbegin", `<div><b>${bit.score}/10</b> ${prev.style}<br>${prev.joke}</div>`);
     }
@@ -221,7 +223,7 @@ async function run() {
       $("quip").className = ""; void $("quip").offsetWidth; $("quip").className = "on";
       await sleep(2500);
     }
-    $("theory").textContent = `${bit.theory} ${bit.plan}`;
+    $("theory").textContent = `AI's guess: ${bit.theory} Next: ${bit.plan}`;
     if (over) return;
     current = bit;
     window.onCracked = cracked;
@@ -254,7 +256,7 @@ async function intro() {
   const rating = Math.max(1, Math.min(10, Math.round(m * 12)));
   $("emoji").textContent = rating >= 7 ? "🤩" : rating >= 4 ? "🙂" : "😐";
   await say(`Smile rating: ${rating} out of 10. I've tuned the meter to your face.`, 2000);
-  await say("Rules: I tell jokes. Smile past the white line and you lose. Hiding it is allowed.", 2500);
+  await say("The rules: I tell jokes. The ring around your face is your smile meter. Pass the white line and you lose. Holding it in is allowed.", 2500);
   for (const n of ["3", "2", "1"]) { $("emoji").textContent = n; play("boing"); await sleep(700); }
 }
 $("go").onclick = () => { intro().then(run).catch(e => { $("joke").textContent = "The show stopped: " + e.message; }); };

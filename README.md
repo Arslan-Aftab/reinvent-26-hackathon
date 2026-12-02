@@ -14,7 +14,7 @@ It starts with easy jokes. After each one it reads your reaction from the webcam
 - You keep a straight face. It learns your resting face.
 - You give your biggest smile. It rates it out of 10.
 - Your biggest smile becomes 100% on the meter.
-- The crack line sits at 70%.
+- The lose line sits at 70%.
 - Then the jokes start.
 
 **The laugh detector**
@@ -69,7 +69,7 @@ Needs [uv](https://docs.astral.sh/uv/), AWS credentials with Bedrock access, Chr
 AWS_PROFILE=<your-profile> AWS_REGION=eu-west-2 uv run server.py
 ```
 
-Open http://localhost:8000, allow the camera and press **Start the show**. Set `MODEL_ID` to use another Bedrock model.
+Open http://localhost:8000, allow the camera and press **Start the game**. Set `MODEL_ID` to use another Bedrock model.
 
 ## What's next
 
