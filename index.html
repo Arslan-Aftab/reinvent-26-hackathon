@@ -86,55 +86,55 @@
 <script type="module">
 // Live "crack meter": MediaPipe face blendshapes at video frame rate, scored against the player's own neutral face.
 import { FaceLandmarker, FilesetResolver } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs";
-// Tuning knob: how much each muscle signal counts toward "about to crack" (0..1 after baseline subtraction).
-const WEIGHTS = { smile: 2.0, cheek: 1.2, press: 1.5, smirk: 2.0, jaw: 0.8 };
-// Losing needs a real, held smile: over the line for HOLD_MS with the smile itself above MIN_SMILE.
-// Pressed lips push the meter up (you're close) but can never lose the game on their own.
-const LOSE = 0.7, HOLD_MS = 600, MIN_SMILE = 0.25;
-let overSince = null;
-const LABELS = { smile: "smile", cheek: "cheeks raised", press: "lips pressed (holding it in)", smirk: "lopsided smirk", jaw: "mouth opening" };
+// Three states from MediaPipe blendshapes, each measured as change from the player's own neutral face.
+// Tuning knobs: GAIN scales each state to 0..1; HIDE_CAP keeps "hiding a smile" below the line so it can't lose alone.
+const GAIN = { smile: 1.6, hiding: 1.5, laugh: 2.5 }, HIDE_CAP = 0.65;
+// Losing needs a real smile or laugh held over the line for HOLD_MS. One noisy frame does nothing.
+const LOSE = 0.7, HOLD_MS = 600;
+const STATES = { none: "😐 Straight face", hiding: "🤭 Hiding a smile", smile: "🙂 Smiling", laugh: "😂 Laughing" };
 const fileset = await FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm");
 const fl = await FaceLandmarker.createFromOptions(fileset, {
   baseOptions: { modelAssetPath: "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task", delegate: "GPU" },
   outputFaceBlendshapes: true, runningMode: "VIDEO", numFaces: 1,
 });
 const cam = document.getElementById("cam");
-let base = null, calib = [], peak = null;
-const avg = (b, a, c) => (b[a] + b[c]) / 2;
-function signals(b) {
+let base = null, calib = [], peak = null, overSince = null;
+const avg = (d, k) => (d[k + "Left"] + d[k + "Right"]) / 2;
+function states(d) {
+  const smile = avg(d, "mouthSmile") + 0.5 * avg(d, "cheekSquint");
   return {
-    smile: avg(b, "mouthSmileLeft", "mouthSmileRight"),
-    cheek: avg(b, "cheekSquintLeft", "cheekSquintRight"),
-    press: avg(b, "mouthPressLeft", "mouthPressRight") + b.mouthRollLower / 2,
-    smirk: Math.abs(b.mouthSmileLeft - b.mouthSmileRight),
-    jaw: b.jawOpen * b.mouthSmileLeft,
+    smile: Math.min(1, GAIN.smile * smile),
+    // Fighting a smile: lips pressed or rolled in, one corner up, dimples.
+    hiding: Math.min(HIDE_CAP, GAIN.hiding * (Math.max(avg(d, "mouthPress"), d.mouthRollLower, d.mouthRollUpper)
+      + Math.abs(d.mouthSmileLeft - d.mouthSmileRight) + 0.5 * avg(d, "mouthDimple"))),
+    // An open mouth only counts as laughing while smiling, so talking or yawning doesn't.
+    laugh: Math.min(1, GAIN.laugh * (d.jawOpen * smile + 0.3 * avg(d, "eyeSquint") * (smile > 0.2))),
   };
 }
 window.crack = {
   calibrate: () => { calib = []; base = null; },
   resetPeak: () => { peak = null; },
-  peak: () => peak && { crack: Math.round(peak.crack * 100), top: LABELS[peak.top],
-    signals: Object.fromEntries(Object.entries(peak.d).map(([k, v]) => [k, +v.toFixed(2)])) },
+  peak: () => peak && { crack: Math.round(peak.crack * 100), state: STATES[peak.state],
+    ...Object.fromEntries(Object.entries(peak.s).map(([k, v]) => [k, Math.round(v * 100)])) },
 };
 function loop() {
   if (cam.readyState >= 2) {
-    const r = fl.detectForVideo(cam, performance.now());
-    const cats = r.faceBlendshapes?.[0]?.categories;
+    const cats = fl.detectForVideo(cam, performance.now()).faceBlendshapes?.[0]?.categories;
     if (cats) {
-      const sig = signals(Object.fromEntries(cats.map(c => [c.categoryName, c.score])));
+      const raw = Object.fromEntries(cats.map(c => [c.categoryName, c.score]));
       if (!base) {
-        calib.push(sig);
-        if (calib.length === 30) base = Object.fromEntries(Object.keys(sig).map(k => [k, calib.reduce((a, s) => a + s[k], 0) / 30]));
+        calib.push(raw);
+        if (calib.length === 30) base = Object.fromEntries(Object.keys(raw).map(k => [k, calib.reduce((a, r) => a + r[k], 0) / 30]));
       } else {
-        const d = Object.fromEntries(Object.keys(sig).map(k => [k, Math.max(0, sig[k] - base[k])]));
-        const crack = Math.min(1, Object.keys(d).reduce((a, k) => a + d[k] * WEIGHTS[k], 0));
-        const top = Object.keys(d).reduce((a, k) => d[k] * WEIGHTS[k] > d[a] * WEIGHTS[a] ? k : a);
-        if (!peak || crack > peak.crack) peak = { crack, top, d };
+        const s = states(Object.fromEntries(Object.keys(raw).map(k => [k, Math.max(0, raw[k] - base[k])])));
+        const crack = Math.max(s.smile, s.hiding, s.laugh);
+        const state = crack < 0.15 ? "none" : Object.keys(s).reduce((a, k) => s[k] > s[a] ? k : a);
+        if (!peak || crack > peak.crack) peak = { crack, state, s };
         document.getElementById("spot").style.setProperty("--score", crack * 10);
+        document.getElementById("live").textContent = state === "none" ? STATES.none : `${STATES[state]} ${Math.round(crack * 100)}%`;
         const now = performance.now();
-        overSince = crack >= LOSE && d.smile >= MIN_SMILE ? (overSince ?? now) : null;
-        if (overSince && now - overSince >= HOLD_MS && window.onCracked) { window.onCracked(LABELS[top]); window.onCracked = null; }
-        document.getElementById("live").textContent = crack > 0.15 ? `Cracking ${Math.round(crack * 100)}%: ${LABELS[top]}` : "Straight face";
+        overSince = crack >= LOSE && state !== "hiding" ? (overSince ?? now) : null;
+        if (overSince && now - overSince >= HOLD_MS && window.onCracked) { window.onCracked(STATES[state]); window.onCracked = null; }
       }
     }
   }

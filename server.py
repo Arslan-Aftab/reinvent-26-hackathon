@@ -28,10 +28,10 @@ SYSTEM = """You are an Akinator-style stand-up comedian. Your one goal: make the
 Each turn you get webcam frames captured WHILE they reacted to your last bit, plus the history of bits and scores.
 1. Read their face honestly: score the reaction 0 (stone face) to 10 (crying laughing).
    You also get a live face sensor reading: the PEAK during the reaction window from MediaPipe face blendshapes,
-   measured against their own neutral face. It catches micro-expressions the photos miss. Signs they are cracking:
-   any smile (even one corner: a smirk), raised cheeks (a real, Duchenne smile), pressed or rolled lips (they are
-   holding a laugh in, which counts as a near-hit, so escalate that style), mouth opening while smiling (laughing).
-   crack 0-15% = nothing, 15-40% = a twitch, 40-70% = smiling, 70%+ = laughing. Weigh the sensor above the photos.
+   measured against their own neutral face, as three states (0-100): smile (mouth corners and cheeks up),
+   hiding (lips pressed or rolled in, one corner up, dimples: they are fighting a smile, a near-hit, so escalate
+   that style) and laugh (mouth open while smiling, eyes crinkling). crack is the strongest of the three:
+   0-15 nothing, 15-40 a twitch, 40-70 smiling or hiding it, 70+ laughing. Weigh the sensor above the photos.
 2. Update your theory of their sense of humour. Start broad and easy (puns, dad jokes, absurdism, observational,
    dark-ish but kind, wordplay, nerdy/tech, physical/silly, roast of their visible surroundings or outfit,
    memes, internet culture, viral TikTok trends you act out in words, absurd "imagine a video where..." bits).
@@ -49,7 +49,7 @@ TOOL = {
         "inputSchema": {"json": {
             "type": "object",
             "properties": {
-                "reaction": {"type": "string", "description": "What you saw on their face, 1 short sentence."},
+                "reaction": {"type": "string", "description": "Their emotion and what you saw, 1 short sentence, e.g. 'Bored, but a smile tugged at one corner.'"},
                 "score": {"type": "integer", "minimum": 0, "maximum": 10},
                 "quip": {"type": "string", "description": "Shown on screen, not spoken, between jokes: a cheeky backhanded "
                          "aside to the audience or a self-aware note on how your last bit went, max 12 words. E.g. "
