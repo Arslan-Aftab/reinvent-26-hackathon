@@ -8,24 +8,29 @@ Everyone is too serious these days. We need more reasons to smile, to be ourselv
 
 ## What it does
 
-You press **Start the show** and try to keep a straight face. The AI tells a joke, reads it aloud and watches your face through the webcam. It scores your reaction from 0 to 10, guesses your humour ("I sense... a pun person who hates dad jokes") and picks the next joke to match. Each round it gets better at making you laugh.
+You press **Start the show** and try to keep a straight face. The webcam sits in a round spotlight on stage, and the ring around it is your laugh meter. The AI tells a joke, reads it aloud and watches your face. It scores your reaction from 0 to 10, guesses your humour ("I sense... a pun person who hates dad jokes") and picks the next bit to match.
+
+Between jokes, a speech bubble throws a backhanded, self-aware quip at you. Some bits are memes: the model picks a template from Imgflip and writes the top and bottom captions. Others are TikTok trends and internet culture, acted out in words. Real sound effects (rimshot, sad trombone, boing) back it up. Each round it gets better at making you laugh.
 
 ## How I built it
 
-- **Amazon Bedrock Converse API** with **Claude Haiku 5.5**. One multimodal call per turn reads three webcam frames, updates the humour theory and writes the next joke.
-- **Forced tool use** returns structured JSON every turn: reaction, score, theory, style, joke, emoji, sound. No fragile parsing.
+- **Amazon Bedrock Converse API** with **Claude Haiku 5.5**. One multimodal call per turn reads three webcam frames, updates the humour theory and writes the next bit.
+- **Forced tool use** returns structured JSON every turn: reaction, score, quip, theory, style, joke, emoji, sound, meme and captions. No fragile parsing.
+- **The model picks the meme.** At startup the server loads the public Imgflip template list (no key). The tool schema limits the model to those names, so it can only choose a real template. The browser draws the captions over the image.
 - **Stateless server.** The browser sends the joke history each turn. That history plus the scores is the model's "strategy".
-- **Browser-native.** `getUserMedia` for the camera, `speechSynthesis` for the voice, Web Audio for the rimshot.
+- **Browser-native.** `getUserMedia` for the camera, `speechSynthesis` for the voice, Web Audio for the sounds. No front-end dependencies.
 - **Tiny.** One Python file and one HTML file.
+
+Sound effects come from Wikimedia Commons. Several need attribution, so credits and licences are in [sounds/CREDITS.md](sounds/CREDITS.md).
 
 ```mermaid
 sequenceDiagram
-  Browser->>Browser: show joke, speak it, play sound
+  Browser->>Browser: show joke, quip or meme; speak it; play sound
   Browser->>Browser: capture 3 webcam frames during the reaction
   Browser->>server.py: POST /turn {frames, history}
   server.py->>Bedrock: Converse (Claude Haiku 5.5, images + history, forced tool call)
-  Bedrock-->>server.py: deliver{reaction, score, theory, style, joke, emoji, sound}
-  server.py-->>Browser: JSON
+  Bedrock-->>server.py: deliver{reaction, score, quip, theory, style, joke, emoji, sound, meme, captions}
+  server.py-->>Browser: JSON + Imgflip template URL
 ```
 
 ## The reusable pattern
@@ -39,7 +44,7 @@ This was my first time using a vision model, and my first hackathon. I usually m
 ## What's next
 
 - **Apple Watch connector** reading heart-rate variability (HRV), to catch people with a great poker face who are secretly cracking up inside.
-- **GIFs and generated images** with Amazon Nova Canvas.
+- **Generated images** with Amazon Nova Canvas, for custom visual gags instead of fixed meme templates.
 - **Amazon Polly** for a better comic voice.
 
 ## Screenshots

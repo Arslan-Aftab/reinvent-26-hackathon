@@ -26,6 +26,14 @@
           box-shadow: 0 8px 30px rgba(0,0,0,.4); opacity: 0; transition: opacity .3s; }
   #quip.on { opacity: 1; animation: pop .5s; }
   @media (max-width: 800px) { #quip { left: 50%; top: auto; bottom: 8%; transform: translateX(-50%); } }
+  #meme { position: absolute; right: -2%; top: 50%; transform: translate(100%, -50%) rotate(2deg); width: min(300px, 28vw); margin: 0;
+          box-shadow: 0 10px 40px rgba(0,0,0,.5); border: 6px solid var(--spot); animation: pop .5s; }
+  #meme[hidden] { display: none; }
+  #meme img { width: 100%; display: block; }
+  #meme span { position: absolute; left: 4%; right: 4%; font: 26px Impact, "Anton", sans-serif; color: #fff; text-transform: uppercase;
+               -webkit-text-stroke: 1.5px #000; line-height: 1.05; }
+  #meme-top { top: 4%; } #meme-bottom { bottom: 4%; }
+  @media (max-width: 800px) { #meme { position: static; transform: none; width: 100%; } }
   #score { position: absolute; left: 50%; bottom: -18px; transform: translateX(-50%); background: var(--gold); color: var(--curtain);
            font-weight: 800; padding: 4px 14px; border-radius: 20px; font-size: 18px; }
   #reaction { margin: 30px 0 0; color: var(--chrome); font-size: 15px; min-height: 1.4em; }
@@ -52,6 +60,7 @@
   <video id="cam" autoplay muted playsinline></video>
   <div id="emoji" aria-hidden="true">🎤</div>
   <div id="quip" role="status"></div>
+  <figure id="meme" hidden><img alt="Meme"><span id="meme-top"></span><span id="meme-bottom"></span></figure>
   <div id="score">?/10</div>
 </div>
 <p id="reaction" aria-live="polite"></p>
@@ -66,26 +75,9 @@ const canvas = Object.assign(document.createElement("canvas"), { width: 480, hei
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const snap = () => (canvas.getContext("2d").drawImage(cam, 0, 0, 480, 360), canvas.toDataURL("image/jpeg", 0.7));
 
-const ac = new AudioContext();
-function tone(freq, start, dur, type = "square", toFreq) {
-  const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + start;
-  o.type = type; o.frequency.setValueAtTime(freq, t);
-  if (toFreq) o.frequency.exponentialRampToValueAtTime(toFreq, t + dur);
-  g.gain.setValueAtTime(0.2, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-  o.connect(g).connect(ac.destination); o.start(t); o.stop(t + dur);
-}
-function noise(start, dur) {
-  const b = ac.createBuffer(1, ac.sampleRate * dur, ac.sampleRate), d = b.getChannelData(0);
-  for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length);
-  const s = ac.createBufferSource(); s.buffer = b; s.connect(ac.destination); s.start(ac.currentTime + start);
-}
-const SOUNDS = {
-  rimshot: () => { noise(0, .1); noise(.15, .1); noise(.3, .5); },
-  boing: () => tone(150, 0, .5, "sine", 600),
-  trombone: () => [392, 370, 349, 330].forEach((f, i) => tone(f, i * .4, i === 3 ? 1.2 : .4, "sawtooth")),
-  tada: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, i * .12, .5, "triangle")),
-  none: () => {},
-};
+const SOUNDS = Object.fromEntries(["rimshot", "trombone", "boing", "tada"].map(n => [n, new Audio(`sounds/${n}.ogg`)]));
+SOUNDS.laugh = new Audio("sounds/laugh.mp3");
+const play = name => SOUNDS[name] && (SOUNDS[name].currentTime = 0, SOUNDS[name].play().catch(() => {}));
 
 function speak(text) {
   return new Promise(res => {
@@ -98,9 +90,15 @@ function speak(text) {
 async function show(bit) {
   $("emoji").textContent = bit.emoji;
   $("emoji").className = ""; void $("emoji").offsetWidth; $("emoji").className = "pop";
+  $("meme").hidden = !bit.meme_url;
+  if (bit.meme_url) {
+    $("meme").querySelector("img").src = bit.meme_url;
+    $("meme-top").textContent = bit.meme_top || "";
+    $("meme-bottom").textContent = bit.meme_bottom || "";
+  }
   $("joke").innerHTML = bit.joke.split(" ").map((w, i) => `<span style="animation-delay:${i * 0.08}s">${w}&nbsp;</span>`).join("");
   await speak(bit.joke);
-  SOUNDS[bit.sound]?.();
+  play(bit.sound);
 }
 
 async function turn(frames) {
@@ -138,7 +136,7 @@ async function run() {
 
 navigator.mediaDevices.getUserMedia({ video: true }).then(s => cam.srcObject = s)
   .catch(() => { $("joke").textContent = "Allow camera access, then reload the page."; });
-$("go").onclick = () => { ac.resume(); run().catch(e => { $("joke").textContent = "The show stopped: " + e.message; }); };
+$("go").onclick = () => { run().catch(e => { $("joke").textContent = "The show stopped: " + e.message; }); };
 </script>
 </body>
 </html>
