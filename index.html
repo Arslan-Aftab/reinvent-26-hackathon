@@ -2,42 +2,57 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Crack Me Up</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Monoton&family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,800&display=swap" rel="stylesheet">
 <style>
-  body { margin: 0; font-family: system-ui, sans-serif; background: radial-gradient(circle at top, #2b1055, #0b0b1a); color: #fff; min-height: 100vh;
-         display: grid; grid-template-columns: 340px 1fr; gap: 32px; padding: 32px; box-sizing: border-box; }
-  h1 { margin: 0 0 8px; font-size: 28px; } h1 span { color: #ffcc00; }
-  video { width: 100%; border-radius: 16px; transform: scaleX(-1); border: 3px solid #ffcc00; }
-  .meter { height: 18px; background: #333; border-radius: 9px; overflow: hidden; margin: 8px 0; }
-  .meter div { height: 100%; width: 0; background: linear-gradient(90deg, #ff4d4d, #ffcc00, #3cff7a); transition: width .8s; }
-  .small { opacity: .75; font-size: 14px; } .theory { font-style: italic; color: #ffcc00; margin-top: 12px; min-height: 3em; }
-  #stage { display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; }
-  #emoji { font-size: 140px; height: 170px; } #emoji.pop { animation: pop .6s; }
-  #joke { font-size: 40px; font-weight: 700; max-width: 900px; line-height: 1.3; min-height: 3em; }
+  :root { --curtain: #4a0d18; --spot: #fff1cf; --neon: #ff4fa3; --chrome: #b9b6b0; --gold: #ffc23d; --score: 0; }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; color: var(--spot); font-family: "Bricolage Grotesque", system-ui, sans-serif;
+         background: radial-gradient(ellipse 45% 70% at 50% 0%, rgba(255,241,207,.22), transparent 70%),
+                     repeating-linear-gradient(90deg, #3a0912 0 28px, var(--curtain) 28px 56px);
+         display: flex; flex-direction: column; align-items: center; padding: 20px 24px 120px; text-align: center; }
+  h1 { font-family: Monoton, cursive; font-weight: 400; font-size: clamp(28px, 4vw, 44px); margin: 0 0 18px; color: var(--neon);
+       text-shadow: 0 0 6px var(--neon), 0 0 22px var(--neon); }
+  .spot { position: relative; width: min(46vh, 80vw); aspect-ratio: 1; border-radius: 50%; padding: 12px;
+          background: conic-gradient(var(--gold) calc(var(--score) * 36deg), rgba(255,255,255,.12) 0);
+          box-shadow: 0 0 80px rgba(255,241,207,.25); transition: --score .8s; }
+  .spot video { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; transform: scaleX(-1); display: block; background: #000; }
+  #emoji { position: absolute; right: -8%; top: -4%; font-size: clamp(56px, 9vh, 96px); }
+  #emoji.pop { animation: pop .6s; }
+  #score { position: absolute; left: 50%; bottom: -18px; transform: translateX(-50%); background: var(--gold); color: var(--curtain);
+           font-weight: 800; padding: 4px 14px; border-radius: 20px; font-size: 18px; }
+  #reaction { margin: 30px 0 0; color: var(--chrome); font-size: 15px; min-height: 1.4em; }
+  #joke { font-size: clamp(26px, 3.6vw, 44px); font-weight: 800; line-height: 1.2; max-width: 22em; margin: 14px 0 10px; min-height: 2.4em; }
   #joke span { opacity: 0; display: inline-block; animation: in .35s forwards; }
-  #style { text-transform: uppercase; letter-spacing: 3px; color: #ff7ad9; }
-  button { font-size: 24px; padding: 16px 40px; border-radius: 40px; border: 0; background: #ffcc00; cursor: pointer; font-weight: 700; }
-  ol { padding-left: 20px; font-size: 13px; max-height: 260px; overflow: auto; }
-  @keyframes in { from { opacity: 0; transform: translateY(20px) } to { opacity: 1; transform: none } }
+  #theory { font-style: italic; color: var(--neon); font-size: 18px; max-width: 40em; min-height: 1.4em; margin: 0; }
+  button { margin-top: 12px; font: 800 22px "Bricolage Grotesque", sans-serif; padding: 14px 36px; border-radius: 40px; border: 0;
+           background: var(--gold); color: var(--curtain); cursor: pointer; }
+  button:focus-visible { outline: 3px solid var(--spot); outline-offset: 4px; }
+  #setlist { position: fixed; bottom: 0; left: 0; right: 0; display: flex; gap: 8px; overflow-x: auto; padding: 12px 16px;
+             background: rgba(0,0,0,.45); font-size: 13px; }
+  #setlist:empty { display: none; }
+  #setlist div { flex: 0 0 240px; text-align: left; background: rgba(255,255,255,.07); border-radius: 8px; padding: 8px 10px; }
+  #setlist b { color: var(--gold); }
+  @property --score { syntax: "<number>"; inherits: true; initial-value: 0; }
+  @keyframes in { from { opacity: 0; transform: translateY(16px) } to { opacity: 1; transform: none } }
   @keyframes pop { 0% { transform: scale(0) rotate(-30deg) } 70% { transform: scale(1.3) } 100% { transform: scale(1) } }
+  @media (prefers-reduced-motion: reduce) { #joke span, #emoji.pop { animation: none; opacity: 1; } }
 </style>
 </head>
 <body>
-<aside>
-  <h1>Crack <span>Me</span> Up</h1>
-  <div class="small">An AI comedian that reads your face and learns your humour.</div><br>
+<h1>Crack Me Up</h1>
+<div class="spot" id="spot">
   <video id="cam" autoplay muted playsinline></video>
-  <div class="small">Last reaction: <b id="score">-</b>/10 · <span id="reaction"></span></div>
-  <div class="meter"><div id="bar"></div></div>
-  <div class="theory" id="theory"></div>
-  <ol id="log"></ol>
-</aside>
-<main id="stage">
-  <div id="style"></div>
-  <div id="emoji">🎤</div>
-  <div id="joke"></div>
-  <button id="go">Try not to laugh</button>
-</main>
+  <div id="emoji" aria-hidden="true">🎤</div>
+  <div id="score">?/10</div>
+</div>
+<p id="reaction" aria-live="polite"></p>
+<div id="joke" aria-live="polite">Keep a straight face. I'll learn what makes you crack.</div>
+<p id="theory"></p>
+<button id="go">Start the show</button>
+<div id="setlist" aria-label="Jokes so far"></div>
 <script>
 const $ = id => document.getElementById(id);
 const cam = $("cam"), history = [];
@@ -75,7 +90,6 @@ function speak(text) {
 }
 
 async function show(bit) {
-  $("style").textContent = bit.style;
   $("emoji").textContent = bit.emoji;
   $("emoji").className = ""; void $("emoji").offsetWidth; $("emoji").className = "pop";
   $("joke").innerHTML = bit.joke.split(" ").map((w, i) => `<span style="animation-delay:${i * 0.08}s">${w}&nbsp;</span>`).join("");
@@ -98,10 +112,10 @@ async function run() {
     const bit = await turn(frames);
     if (prev) {
       history.push({ ...prev, score: bit.score, reaction: bit.reaction });
-      $("score").textContent = bit.score;
+      $("spot").style.setProperty("--score", bit.score);
+      $("score").textContent = `${bit.score}/10`;
       $("reaction").textContent = bit.reaction;
-      $("bar").style.width = bit.score * 10 + "%";
-      $("log").insertAdjacentHTML("afterbegin", `<li>${bit.score}/10 [${prev.style}] ${prev.joke}</li>`);
+      $("setlist").insertAdjacentHTML("afterbegin", `<div><b>${bit.score}/10</b> ${prev.style}<br>${prev.joke}</div>`);
     }
     $("theory").textContent = bit.theory;
     await show(bit);
@@ -111,8 +125,9 @@ async function run() {
   }
 }
 
-navigator.mediaDevices.getUserMedia({ video: true }).then(s => cam.srcObject = s);
-$("go").onclick = () => { ac.resume(); run().catch(e => { $("joke").textContent = "💥 " + e.message; }); };
+navigator.mediaDevices.getUserMedia({ video: true }).then(s => cam.srcObject = s)
+  .catch(() => { $("joke").textContent = "Allow camera access, then reload the page."; });
+$("go").onclick = () => { ac.resume(); run().catch(e => { $("joke").textContent = "The show stopped: " + e.message; }); };
 </script>
 </body>
 </html>

@@ -31,7 +31,7 @@ Needs [uv](https://docs.astral.sh/uv/), AWS credentials with Bedrock access, and
 AWS_PROFILE=<your-profile> AWS_REGION=eu-west-2 uv run server.py
 ```
 
-Open http://localhost:8000, allow the camera and press **Try not to laugh**. Set `MODEL_ID` to use another Bedrock model.
+Open http://localhost:8000, allow the camera and press **Start the show**. Set `MODEL_ID` to use another Bedrock model.
 
 ## What's next
 
