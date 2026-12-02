@@ -87,14 +87,14 @@ This was my first time using a vision model, and my first hackathon. I usually m
 
 ## Screenshots
 
-![Screenshot 1](screenshots/1-joke.png)
-*A joke on screen while the camera watches.*
+![Calibration: smile rating](screenshots/1-calibration.png)
+*Calibration. I gave my biggest smile, it rated it 10 out of 10 and tuned the meter to my face.*
 
-![Screenshot 2](screenshots/2-meter.png)
-*The spotlight ring around your face fills with each laugh, under the AI's humour theory.*
+![Holding it in](screenshots/2-holding-it-in.png)
+*Holding it in. The meter reads "Hiding a smile 65%", just under the lose line. Claude's quip: "Close, but he's sitting on that smile like a hot potato." The set list shows it exploring silly sounds and stupid-on-purpose bits.*
 
-![Screenshot 3](screenshots/3-log.png)
-*The set list, showing the style change as it learns.*
+![Game over](screenshots/3-game-over.png)
+*Game over. A meme about trying not to smile got me after 5 jokes.*
 
 ## Try it
 
